@@ -32,8 +32,8 @@ run "accept_non_overlapping_subnets" {
   variables {
     resource_group_name = "test-rg"
     location            = "centralindia"
-    vnet_name            = "test-vnet"
-    address_space        = ["10.50.0.0/16"]
+    vnet_name           = "test-vnet"
+    address_space       = ["10.50.0.0/16"]
 
     subnets = {
       subnet-a = {

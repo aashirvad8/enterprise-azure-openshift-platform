@@ -9,8 +9,8 @@ output "vnet_name" {
 }
 
 output "subnet_ids" {
-  description = "Map of subnet names to resource IDs"
-  value       = { for name, subnet in azurerm_subnet.main : name => subnet.id }
+  description = "Map of all subnet names to resource IDs, including delegated subnets"
+  value       = local.subnet_ids
 }
 
 output "network_security_group_ids" {

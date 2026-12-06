@@ -24,17 +24,28 @@ output "resource_group_id" {
   value       = azurerm_resource_group.dev.id
 }
 
-output "vnet_id" {
-  description = "Virtual network ID"
-  value       = module.networking.vnet_id
+output "vnet_ids" {
+  description = "Virtual network IDs for hub and spoke networks"
+  value = {
+    hub     = module.hub_networking.vnet_id
+    aro_hcp = module.aro_hcp_networking.vnet_id
+    aks     = module.aks_networking.vnet_id
+  }
 }
 
 output "subnet_ids" {
-  description = "Map of subnet names to resource IDs"
-  value       = module.networking.subnet_ids
+  description = "Subnet IDs grouped by network"
+  value = merge(
+    { for name, id in module.hub_networking.subnet_ids : "hub/${name}" => id },
+    { for name, id in module.aro_hcp_networking.subnet_ids : "aro-hcp/${name}" => id },
+    { for name, id in module.aks_networking.subnet_ids : "aks/${name}" => id }
+  )
 }
 
 output "network_security_group_ids" {
-  description = "Map of NSG keys to resource IDs"
-  value       = module.networking.network_security_group_ids
+  description = "Network security group IDs for ARO HCP"
+  value = {
+    for name, id in module.aro_hcp_networking.network_security_group_ids :
+    "aro-hcp/${name}" => id
+  }
 }

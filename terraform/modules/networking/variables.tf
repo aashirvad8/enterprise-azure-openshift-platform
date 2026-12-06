@@ -1,3 +1,4 @@
+
 variable "resource_group_name" {
   description = "Name of the existing resource group"
   type        = string
@@ -32,9 +33,14 @@ variable "address_space" {
 }
 
 variable "subnets" {
-  description = "Subnet definitions with IPv4 CIDR prefixes"
+  description = "Subnet definitions with optional service delegation"
   type = map(object({
     address_prefixes = list(string)
+    delegation = optional(object({
+      name         = string
+      service_name = string
+      actions      = optional(list(string))
+    }))
   }))
 
   validation {
@@ -120,6 +126,7 @@ variable "network_security_groups" {
     ]))
     error_message = "NSG rule protocol must be Tcp, Udp, Icmp, Esp, Ah or *."
   }
+
   validation {
     condition = alltrue([
       for nsg in values(var.network_security_groups) :
