@@ -1,9 +1,3 @@
-
-output "subscription_id" {
-  description = "Azure subscription configured for this environment"
-  value       = var.subscription_id
-}
-
 output "deployment_region" {
   description = "Planned Azure deployment region"
   value       = var.location
@@ -43,9 +37,18 @@ output "subnet_ids" {
 }
 
 output "network_security_group_ids" {
-  description = "Network security group IDs for ARO HCP"
+  description = "Network security group IDs for the ARO HCP spoke"
   value = {
     for name, id in module.aro_hcp_networking.network_security_group_ids :
     "aro-hcp/${name}" => id
+  }
+}
+
+
+output "cluster_resource_ids" {
+  description = "Cluster IDs when the corresponding opt-in cluster flag is enabled"
+  value = {
+    aks     = try(module.aks_cluster[0].cluster_id, null)
+    aro_hcp = try(module.aro_hcp_cluster[0].cluster_id, null)
   }
 }

@@ -176,9 +176,26 @@ resource "azurerm_network_security_group" "main" {
   }
 }
 
+locals {
+  nsg_subnet_associations = {
+    for association in flatten([
+      for nsg_name, nsg in var.network_security_groups : [
+        for subnet_name in(
+          length(nsg.subnet_names) > 0 ? nsg.subnet_names :
+          (nsg.subnet_name == null ? [] : [nsg.subnet_name])
+          ) : {
+          key         = "${nsg_name}/${subnet_name}"
+          nsg_name    = nsg_name
+          subnet_name = subnet_name
+        }
+      ]
+    ]) : association.key => association
+  }
+}
+
 resource "azurerm_subnet_network_security_group_association" "main" {
-  for_each = var.network_security_groups
+  for_each = local.nsg_subnet_associations
 
   subnet_id                 = local.subnet_ids[each.value.subnet_name]
-  network_security_group_id = azurerm_network_security_group.main[each.key].id
+  network_security_group_id = azurerm_network_security_group.main[each.value.nsg_name].id
 }

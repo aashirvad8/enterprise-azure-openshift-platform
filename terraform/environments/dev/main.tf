@@ -1,4 +1,3 @@
-
 terraform {
   required_version = ">= 1.9.0"
 
@@ -47,6 +46,20 @@ module "hub_networking" {
     shared-services = {
       address_prefixes = ["10.40.0.0/24"]
     }
+
+    GatewaySubnet = {
+      address_prefixes = ["10.40.1.0/27"]
+    }
+
+    dns-inbound = {
+      address_prefixes = ["10.40.2.0/28"]
+
+      delegation = {
+        name         = "dns-inbound-delegation"
+        service_name = "Microsoft.Network/dnsResolvers"
+        actions      = ["Microsoft.Network/virtualNetworks/subnets/join/action"]
+      }
+    }
   }
 
   network_security_groups = {}
@@ -76,8 +89,8 @@ module "aro_hcp_networking" {
   }
 
   network_security_groups = {
-    aro-worker = {
-      subnet_name = "aro-worker"
+    aro-hcp = {
+      subnet_names = ["aro-worker", "aro-hcp-integration"]
       rules = {
         AllowWorkerToHcp443 = {
           priority                   = 100
@@ -99,14 +112,8 @@ module "aro_hcp_networking" {
           source_address_prefix      = "10.40.16.0/23"
           destination_address_prefix = "10.40.18.0/28"
         }
-      }
-    }
-
-    aro-hcp-integration = {
-      subnet_name = "aro-hcp-integration"
-      rules = {
         AllowHcpFromWorker443 = {
-          priority                   = 100
+          priority                   = 120
           direction                  = "Inbound"
           access                     = "Allow"
           protocol                   = "Tcp"
@@ -116,7 +123,7 @@ module "aro_hcp_networking" {
           destination_address_prefix = "10.40.18.0/28"
         }
         AllowHcpFromWorker8443 = {
-          priority                   = 110
+          priority                   = 130
           direction                  = "Inbound"
           access                     = "Allow"
           protocol                   = "Tcp"
@@ -157,8 +164,8 @@ resource "azurerm_virtual_network_peering" "hub_to_aro" {
   remote_virtual_network_id = module.aro_hcp_networking.vnet_id
 
   allow_virtual_network_access = true
-  allow_forwarded_traffic      = false
-  allow_gateway_transit        = false
+  allow_forwarded_traffic      = true
+  allow_gateway_transit        = true
   use_remote_gateways          = false
 }
 
@@ -169,9 +176,9 @@ resource "azurerm_virtual_network_peering" "aro_to_hub" {
   remote_virtual_network_id = module.hub_networking.vnet_id
 
   allow_virtual_network_access = true
-  allow_forwarded_traffic      = false
+  allow_forwarded_traffic      = true
   allow_gateway_transit        = false
-  use_remote_gateways          = false
+  use_remote_gateways          = true
 }
 
 resource "azurerm_virtual_network_peering" "hub_to_aks" {
@@ -181,8 +188,8 @@ resource "azurerm_virtual_network_peering" "hub_to_aks" {
   remote_virtual_network_id = module.aks_networking.vnet_id
 
   allow_virtual_network_access = true
-  allow_forwarded_traffic      = false
-  allow_gateway_transit        = false
+  allow_forwarded_traffic      = true
+  allow_gateway_transit        = true
   use_remote_gateways          = false
 }
 
@@ -193,7 +200,7 @@ resource "azurerm_virtual_network_peering" "aks_to_hub" {
   remote_virtual_network_id = module.hub_networking.vnet_id
 
   allow_virtual_network_access = true
-  allow_forwarded_traffic      = false
+  allow_forwarded_traffic      = true
   allow_gateway_transit        = false
-  use_remote_gateways          = false
+  use_remote_gateways          = true
 }

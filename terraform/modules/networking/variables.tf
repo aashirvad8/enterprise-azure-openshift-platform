@@ -1,4 +1,3 @@
-
 variable "resource_group_name" {
   description = "Name of the existing resource group"
   type        = string
@@ -65,7 +64,8 @@ variable "subnets" {
 variable "network_security_groups" {
   description = "Optional NSGs mapped to subnet names, with configurable rules"
   type = map(object({
-    subnet_name = string
+    subnet_name  = optional(string)
+    subnet_names = optional(list(string), [])
     rules = map(object({
       priority                   = number
       direction                  = string
@@ -82,9 +82,14 @@ variable "network_security_groups" {
   validation {
     condition = alltrue([
       for nsg in values(var.network_security_groups) :
-      contains(keys(var.subnets), nsg.subnet_name)
+      (
+        (nsg.subnet_name != null && contains(keys(var.subnets), nsg.subnet_name)) ||
+        (length(nsg.subnet_names) > 0 && alltrue([
+          for subnet_name in nsg.subnet_names : contains(keys(var.subnets), subnet_name)
+        ]))
+      )
     ])
-    error_message = "Every NSG must reference a subnet defined in the subnets map."
+    error_message = "Every NSG must reference one or more subnets defined in the subnets map."
   }
 
   validation {

@@ -28,3 +28,30 @@ override.tf.json
 # CLI configuration
 .terraformrc
 terraform.rc
+
+
+# Credentials, secrets and local environment files
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.pfx
+*.p12
+*.secret
+*pull-secret*
+kubeconfig
+kubeconfig.*
+**/kubeconfig*
+*.kubeconfig
+service-principal*.json
+credentials*.json
+
+# Local tooling and generated artifacts
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Temporary VPN certificates
+terraform/environments/dev/certs/

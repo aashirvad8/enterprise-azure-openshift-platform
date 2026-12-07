@@ -1,0 +1,25 @@
+# Copy to terraform.tfvars only on your workstation.
+# Never commit terraform.tfvars or real identifiers/secrets.
+
+subscription_id = "00000000-0000-0000-0000-000000000000"
+location        = "centralindia"
+environment     = "dev"
+resource_group_name = "yotest-az-rg-REPLACE"
+
+# Safe defaults: do not provision Kubernetes clusters by default.
+enable_aks_cluster     = false
+enable_aro_hcp_cluster = false
+
+# Set these only after preflight and explicit cost approval.
+# aks_admin_group_object_ids = ["<Microsoft-Entra-security-group-object-id>"]
+# aks_kubernetes_version     = "<supported-version>"
+# aks_system_node_count      = 2
+
+# ARO HCP requires an existing RBAC-enabled Key Vault and pinned RSA 2048 key.
+# aro_hcp_key_vault_id       = "<key-vault-resource-id>"
+# aro_hcp_key_vault_name     = "<key-vault-name>"
+# aro_hcp_key_name           = "etcd-data-kms-encryption-key"
+# aro_hcp_key_version        = "<key-version>"
+# aro_hcp_key_vault_visibility = "Public" # Use Private only with preconfigured private endpoint + DNS
+# aro_hcp_cluster_version    = "<supported-X.Y-version>"
+# aro_hcp_node_pool_version  = "<supported-X.Y.Z-version>"

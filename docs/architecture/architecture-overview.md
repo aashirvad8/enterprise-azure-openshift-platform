@@ -1,148 +1,201 @@
-﻿# Enterprise Azure Landing Zone — Architecture Overview
+# Enterprise Azure Kubernetes Platform — Architecture Overview
 
 ## 1. Purpose
 
-This document describes a target enterprise architecture for hosting Azure Red Hat OpenShift (ARO) and Azure Kubernetes Service (AKS).
+This portfolio presents a target enterprise Azure platform architecture combining Azure Red Hat OpenShift with Hosted Control Planes (ARO HCP), Azure Kubernetes Service (AKS), Terraform and Argo CD.
+
+It demonstrates infrastructure architecture, network segmentation, identity and access design, security controls, GitOps, operational readiness and cost governance.
+
+**Implementation status:** Terraform configuration, documentation and local validation are available in the repository. The Azure environment has not been deployed. This is not a production-certified or organizationally approved landing zone.
 
 ## 2. Logical architecture
 
 ```mermaid
 flowchart TB
-    T["Microsoft Entra ID Tenant"]
-    T --> MG["Management Groups and Governance"]
+    Entra["Microsoft Entra ID"]
+    Git["Git repository"]
+    TF["Terraform"]
+    Argo["Argo CD"]
 
-    MG --> P["Platform Landing Zone"]
-    MG --> L["Workload Landing Zones"]
+    subgraph Azure["Azure subscription — target development environment"]
+      subgraph Hub["Hub VNet — 10.40.0.0/20"]
+        Shared["Shared services subnet"]
+        Gateway["GatewaySubnet — temporary P2S VPN"]
+        DNS["DNS Private Resolver inbound endpoint"]
+      end
 
-    P --> C["Connectivity Subscription"]
-    P --> M["Management and Security Services"]
+      subgraph ARO["ARO HCP spoke — 10.40.16.0/20"]
+        Worker["Worker subnet"]
+        Integration["Delegated HCP integration subnet"]
+        AROCluster["ARO HCP cluster — opt-in"]
+      end
 
-    C --> H["Hub Virtual Network"]
-    H --> FW["Firewall and Hybrid Connectivity"]
-    H --> DNS["Private DNS"]
+      subgraph AKS["AKS spoke — 10.40.32.0/20"]
+        AKSNode["AKS node subnet"]
+        AKSCluster["Private AKS cluster — opt-in"]
+      end
 
-    L --> A["ARO Workload Environment"]
-    L --> K["AKS Workload Environment"]
+      Vault["Azure Key Vault — CMK prerequisite"]
+      Monitor["Azure Monitor / Log Analytics — planned"]
+    end
 
-    A --> AS["ARO Spoke Network"]
-    K --> KS["AKS Spoke Network"]
-
-    AS --> H
-    KS --> H
-
-    M --> MON["Azure Monitor and Log Analytics"]
-    M --> KV["Key Vault and Security Services"]
-
-    G["Git Repository"] --> TF["Terraform"]
-    TF --> P
-    TF --> L
-
-    G --> ARGO["Argo CD"]
-    ARGO --> A
-    ARGO --> K
+    Git --> TF
+    Git --> Argo
+    TF --> Hub
+    TF --> ARO
+    TF --> AKS
+    Entra --> AKSCluster
+    Argo --> AROCluster
+    Argo --> AKSCluster
+    Hub <--> ARO
+    Hub <--> AKS
+    AROCluster --> Worker
+    AROCluster --> Integration
+    AKSCluster --> AKSNode
+    AROCluster --> Vault
+    AROCluster -. telemetry design .-> Monitor
+    AKSCluster -. telemetry design .-> Monitor
 ```
 
-## 3. Governance
+The diagram represents the intended design, not a deployed environment. Dashed operational integrations are planned capabilities.
 
-The target hierarchy separates platform services from workload environments.
+## 3. Deployment and implementation status
 
-Proposed governance capabilities:
-- Management groups and subscription organization.
-- Azure Policy and compliance controls.
-- Role-based access control.
-- Resource tagging and cost allocation.
-- Separate development and production boundaries.
+| Capability | Repository status |
+|---|---|
+| Hub, ARO HCP and AKS network modules | Terraform implemented and locally validated |
+| VNet peering | Terraform implemented |
+| ARO worker and delegated integration subnets | Terraform implemented |
+| Shared ARO HCP NSG | Terraform implemented and module tests passed |
+| AKS cluster module | Implemented; opt-in and not deployed |
+| ARO HCP cluster module and 13 identities | Implemented; opt-in and not deployed |
+| Temporary P2S VPN Gateway configuration | Terraform implemented; not deployed |
+| DNS Private Resolver configuration | Terraform implemented; not deployed |
+| Argo CD AppProject, root Application and demo workload | Manifests implemented; Argo CD not installed |
+| Key Vault and CMK | Existing Key Vault/key prerequisite; project deployment not completed |
+| Azure Monitor / Log Analytics | Operational design documented; not provisioned |
+| Backup and disaster recovery | Runbooks and requirements documented; not tested |
+| Azure infrastructure deployment | Not performed |
 
-The actual hierarchy will depend on tenant-level permissions and organizational governance requirements.
+The normal development configuration keeps both Kubernetes cluster flags disabled. The repository has passed local Terraform validation and module tests; this does not constitute live Azure service validation.
 
 ## 4. Network architecture
 
-The target design uses hub-and-spoke networking.
+### Hub VNet
 
-### Hub
-- Central connectivity.
-- Firewall and traffic inspection.
-- VPN or ExpressRoute integration where required.
-- Private DNS resolution.
-- Shared network services.
+Address space: `10.40.0.0/20`
 
-### ARO spoke
-- Dedicated ARO network design.
-- Cluster-specific subnet requirements.
-- Private API and ingress design.
-- Controlled outbound connectivity.
+Subnets:
+- Shared services: `10.40.0.0/24`
+- GatewaySubnet: `10.40.1.0/27`
+- DNS Resolver inbound: `10.40.2.0/28`
+
+The Terraform design includes a temporary Point-to-Site VPN Gateway and DNS Private Resolver inbound endpoint to support private administration. Neither has been deployed or tested.
+
+### ARO HCP spoke
+
+Address space: `10.40.16.0/20`
+
+- Dedicated worker subnet.
+- Dedicated integration subnet delegated to `Microsoft.RedHatOpenShift/hcpOpenShiftClusters`.
+- Shared NSG configuration for the required worker and integration subnet traffic.
+- Private API and private ingress are the module defaults.
+
+The integration subnet must meet service-specific sizing and delegation requirements. Machine, pod and service CIDRs must not overlap.
 
 ### AKS spoke
-- Dedicated AKS network design.
-- Node subnet and pod networking decisions.
-- Private API access.
-- Controlled outbound connectivity.
 
-ARO and AKS network requirements must be validated independently before deployment.
+Address space: `10.40.32.0/20`
 
-## 5. Platform architecture
+- Dedicated node subnet.
+- Azure CNI Overlay with Cilium.
+- Private API endpoint by default.
+- Separate pod and service CIDRs.
 
-### Azure Red Hat OpenShift
-- Managed OpenShift platform.
-- Projects, Routes, Operators and OpenShift RBAC.
-- Cluster and workload observability.
-- OpenShift-specific security and operational controls.
+The private cluster requires a working administrative network path and correct private DNS resolution. The intended hub DNS integration requires validation against the actual AKS-managed private DNS zone.
 
-### Azure Kubernetes Service
-- Azure-managed Kubernetes control plane.
-- Worker node pools.
-- Kubernetes RBAC and network policies.
-- Azure identity, networking and monitoring integrations.
+### Routing and connectivity boundaries
 
-## 6. Shared services
+Four VNet peering resources connect the hub and two spokes.
 
-- Microsoft Entra ID.
-- Azure Key Vault.
-- Azure Container Registry.
-- Azure Monitor.
-- Log Analytics.
-- Defender for Cloud.
-- Private DNS.
+VNet peering provides private connectivity between peered VNets. It does not automatically provide:
+- Centralized firewall inspection.
+- Forced tunnelling or centralized egress.
+- Internet connectivity.
+- On-premises connectivity.
+- DNS forwarding or private DNS zone links.
 
-The exact services and SKUs will be selected after requirements and costs are reviewed.
+These capabilities require separate routing, firewall, gateway and DNS configuration.
 
-## 7. Infrastructure automation
+## 5. Identity and security architecture
 
-Terraform will manage infrastructure using reusable modules and separate environment configurations.
+### AKS
 
-Proposed modules:
-- Networking.
-- Identity.
-- Monitoring.
-- ARO.
-- AKS.
+- User-assigned managed identity.
+- Subnet-scoped Network Contributor assignment.
+- Microsoft Entra integration and Azure RBAC.
+- Group-based cluster administration.
+- OIDC and Workload Identity.
+- Local accounts disabled.
 
-State management, locking, access control and secret handling will be designed before any remote backend is deployed.
+The intended AKS administrator group must be explicitly approved before cluster provisioning. No group membership or tenant permissions are changed by this repository.
 
-## 8. GitOps
+### ARO HCP
 
-Argo CD will reconcile desired Kubernetes configuration from Git repositories.
+- Thirteen dedicated user-assigned identities in the Terraform design.
+- Service-specific role assignments.
+- Customer-managed etcd encryption using an RSA 2048 Key Vault key.
+- Private API and ingress defaults.
 
-ARO and AKS will have separate platform configuration paths, with shared application definitions where appropriate.
+Identity definitions and role assignments are implemented in Terraform, but have not been verified through a live cluster deployment.
 
-## 9. Availability and disaster recovery
+### Application security
 
-Initial design:
-- Single primary region.
-- Zone-aware deployment where supported.
-- Documented backup and recovery requirements.
-- Recovery objectives to be defined.
-- Multi-region expansion considered as a future architecture option.
+- No credentials or private keys should be committed to Git.
+- Use approved external secret management for application secrets.
+- Apply namespace-scoped network policies.
+- Use least-privilege identities and role assignments.
 
-## 10. Cost governance
+## 6. GitOps architecture
 
-All infrastructure choices must include:
-- Compute estimates.
-- Storage charges.
-- Network and data-transfer costs.
-- Public IP and gateway charges.
-- Monitoring and security service charges.
-- Licensing and support considerations.
-- Cleanup and resource-retention procedures.
+Argo CD is the intended continuous reconciliation engine.
 
-No infrastructure deployment is authorized by this document.
+The repository contains:
+- A scoped AppProject.
+- A root Application.
+- A Kustomize demo application.
+- Namespace-scoped NetworkPolicy examples.
+
+Argo CD is not installed, and application reconciliation has not been tested against a live cluster.
+
+## 7. Operations, availability and disaster recovery
+
+The initial target is a single-region development environment in Central India.
+
+Before production adoption:
+- Define RTO and RPO with application owners.
+- Validate availability-zone and node-pool options.
+- Configure monitoring, alerts and log retention.
+- Test application and persistent-volume restore procedures.
+- Document cluster upgrades and node replacement.
+- Test credential and certificate rotation.
+- Validate secondary-region recovery.
+- Verify managed resource group and persistent resource cleanup.
+
+Managed Kubernetes control planes do not remove application backup, recovery or data-protection responsibilities.
+
+## 8. Design limitations
+
+This is a portfolio implementation, not a production-certified reference landing zone.
+
+The following remain unverified until deployment:
+- Azure service availability and API compatibility.
+- Regional VM capacity and quota.
+- ARO HCP identity and role assignment behavior.
+- Private DNS resolution and VPN connectivity.
+- AKS and ARO HCP lifecycle operations.
+- Argo CD installation and reconciliation.
+- Monitoring, backup and disaster recovery.
+- Actual billed costs.
+
+All infrastructure provisioning requires a reviewed Terraform plan, verified prerequisites, cost approval and explicit authorization.

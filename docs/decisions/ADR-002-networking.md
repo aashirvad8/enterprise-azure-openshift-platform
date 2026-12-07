@@ -38,7 +38,7 @@ Adopt a hub-and-spoke architecture with separate platform VNets.
 - Dedicated VNet integration subnet.
 - VNet integration subnet delegated to:
   Microsoft.RedHatOpenShift/hcpOpenShiftClusters
-- NSG rules that permit required worker-to-control-plane connectivity.
+- One shared NSG associated with both the worker and integration subnets, with the required worker-to-control-plane connectivity rules.
 - Cluster machine, pod and service CIDR planning.
 - Private API and application ingress design.
 
@@ -125,8 +125,9 @@ The following changes are required before infrastructure deployment:
 - Place shared services in the approved hub or shared-services network.
 - Revalidate all CIDRs, NSG rules and routing.
 
-The existing /27 integration subnet allocation exceeds the HCP
-minimum /28, but its final size must be based on the validated design.
+The current /28 integration subnet meets the documented HCP minimum.
+Its final size must still be confirmed against the approved node-pool
+and future growth plan.
 
 ## Alternatives considered
 

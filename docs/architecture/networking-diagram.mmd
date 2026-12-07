@@ -1,0 +1,21 @@
+flowchart LR
+  subgraph HUB["Hub VNet 10.40.0.0/20"]
+    SH["shared-services 10.40.0.0/24"]
+    DNS["Private DNS (planned)"]
+    FW["Azure Firewall / VPN / ER (future)"]
+  end
+
+  subgraph ARO["ARO HCP VNet 10.40.16.0/20"]
+    AW["aro-worker 10.40.16.0/23"]
+    AI["aro-hcp-integration 10.40.18.0/28\nDelegated subnet"]
+    AN["One ARO HCP NSG\nassociated to both subnets"]
+  end
+
+  subgraph AKS["AKS VNet 10.40.32.0/20"]
+    KN["aks-nodes 10.40.32.0/22"]
+  end
+
+  HUB <-->|"VNet peering"| ARO
+  HUB <-->|"VNet peering"| AKS
+  AN -.-> AW
+  AN -.-> AI
